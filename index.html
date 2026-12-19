@@ -771,17 +771,31 @@ function loadDeviceData(d){
  return restored;
 }
 const backupLimit=8*1024*1024;
+// Use the Android bridge in the APK and the original tracker key on the web.
+const journalDevice = window.FormaDevice ?? {
+ read(){return localStorage.getItem(KEY) ?? "";},
+ save(json){localStorage.setItem(KEY,json);return true;},
+ exportCopy(json){
+  const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
+  try{
+   const link=document.createElement("a");
+   link.href=url;
+   link.download="forma-"+today()+".json";
+   link.click();
+  }finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}
+ }
+};
 let storageBlocked=false;
 function saveOffline(){
  if(storageBlocked){toast("Журнал не записан: локальное хранилище недоступно");return false}
  try{
   const s=JSON.stringify(load());
-  if(!FormaDevice.save(s))throw Error("store");
+  if(!journalDevice.save(s))throw Error("store");
   return true;
  }catch(e){toast("Не удалось сохранить: освободи место или скачай копию");return false}
 }
 window.exportData=()=>{
- try{FormaDevice.exportCopy(JSON.stringify(load()));}catch(e){toast("Не удалось открыть сохранение копии");}
+ try{journalDevice.exportCopy(JSON.stringify(load()));}catch(e){toast("Не удалось открыть сохранение копии");}
 };
 window.importData=file=>{
  if(!file)return;
@@ -817,7 +831,7 @@ window.formaBack=()=>{
  return false;
 };
 try{
- const raw=FormaDevice.read();
+ const raw=journalDevice.read();
  if(raw===null||typeof raw!=="string")throw Error("read");
  if(raw){const d=JSON.parse(raw);if(!acceptedJournal(d))throw Error("invalid");mem=loadDeviceData(d);}
 }catch(e){storageBlocked=true;$("offline-state").textContent="Не удалось прочитать журнал. Можно восстановить его из копии.";}
